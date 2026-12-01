@@ -1,6 +1,7 @@
 """Configuration and project.yaml parsing."""
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -41,6 +42,11 @@ class ProjectConfig:
         """Load a project.yaml file."""
         with open(path, encoding="utf-8") as f:
             data = yaml.safe_load(f)
+
+        if not isinstance(data, Mapping):
+            raise ValueError(  # noqa: TRY004 — invalid file content, not a caller's argument type
+                f"{path}: expected a mapping root, got {type(data).__name__}"
+            )
 
         return cls(
             name=data.get("name", path.parent.name),
