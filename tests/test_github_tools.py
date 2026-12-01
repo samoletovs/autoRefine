@@ -368,6 +368,30 @@ def test_clone_repo_clones_when_the_directory_is_absent(tmp_path: Path) -> None:
     assert run.call_args.args[0] == ["gh", "repo", "clone", "samoletovs/era", str(target)]
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/owner/repo.git",
+        "ssh://git@github.com/owner/repo.git",
+        "git@github.com:owner/repo.git",
+    ],
+)
+def test_clone_repo_uses_git_for_urls(tmp_path: Path, url: str) -> None:
+    target = tmp_path / "repo"
+    run = MagicMock(return_value=subprocess.CompletedProcess(["git"], 0, "", ""))
+
+    with patch.object(subprocess, "run", run):
+        assert github_tools.clone_repo(url, target) is True
+
+    assert run.call_args.args[0] == ["git", "clone", "--", url, str(target)]
+
+
+def test_clone_repo_rejects_malformed_url_before_running_git(tmp_path: Path) -> None:
+    with patch.object(subprocess, "run") as run, pytest.raises(ValueError):
+        github_tools.clone_repo("https://github.com/owner/../repo.git", tmp_path / "repo")
+    run.assert_not_called()
+
+
 def test_clone_repo_returns_false_on_failure(tmp_path: Path) -> None:
     run = MagicMock(return_value=subprocess.CompletedProcess(["gh"], 1, "", "boom"))
 

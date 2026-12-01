@@ -1,6 +1,7 @@
 """GitHub tools — clone repos, read files, create PRs."""
 
 import logging
+import re
 import subprocess
 from pathlib import Path
 
@@ -9,8 +10,29 @@ from agent.config import ProjectConfig
 log = logging.getLogger(__name__)
 
 
+def github_repo_slug(repo: str) -> str:
+    """Validate a GitHub slug or clone URL and return its owner/name identity."""
+    url = re.fullmatch(
+        r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"
+        r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?",
+        repo,
+        flags=re.IGNORECASE,
+    )
+    slug = f"{url.group(1)}/{url.group(2)}" if url else repo
+    parts = slug.split("/")
+    if len(parts) != 2 or any(
+        not re.fullmatch(r"[A-Za-z0-9_.-]+", part)
+        or part in {".", ".."}
+        or part.startswith("-")
+        for part in parts
+    ):
+        raise ValueError("expected owner/name or a GitHub HTTPS/SSH clone URL")
+    return slug
+
+
 def clone_repo(repo: str, target_dir: Path) -> bool:
-    """Clone or pull a GitHub repo."""
+    """Clone or pull a GitHub repo from a slug or validated clone URL."""
+    slug = github_repo_slug(repo)
     if target_dir.exists():
         result = subprocess.run(
             ["git", "pull", "--rebase"],
@@ -21,8 +43,13 @@ def clone_repo(repo: str, target_dir: Path) -> bool:
         )
         return result.returncode == 0
 
+    command = (
+        ["gh", "repo", "clone", repo, str(target_dir)]
+        if repo == slug
+        else ["git", "clone", "--", repo, str(target_dir)]
+    )
     result = subprocess.run(
-        ["gh", "repo", "clone", repo, str(target_dir)],
+        command,
         capture_output=True,
         text=True,
         timeout=120,

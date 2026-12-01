@@ -23,7 +23,7 @@ from agent.config import (
 from agent.plan_validation import FILLER_WORDS as _FILLER_WORDS
 from agent.plan_validation import is_specified
 from agent.repository_evidence import matching_evidence, repository_inventory, verify_plan_evidence
-from agent.tools.github_tools import clone_repo, read_project_yaml
+from agent.tools.github_tools import clone_repo, github_repo_slug, read_project_yaml
 from agent.tools.quality_tools import RepoContext, run_quality_checks_with_coverage
 
 load_dotenv()
@@ -510,14 +510,6 @@ def suggest_feature_improvements(
 def load_config(project_dir: Path) -> ProjectConfig | None:
     """Load project.yaml configuration from a cloned project directory."""
     return read_project_yaml(project_dir)
-
-
-def _is_valid_repo_slug(repo: str) -> bool:
-    """Validate GitHub repo slug format owner/name."""
-    if repo.count("/") != 1:
-        return False
-    owner, name = repo.split("/", 1)
-    return bool(owner.strip() and name.strip())
 
 
 def plan_project(
@@ -2039,7 +2031,7 @@ def run_onboarding_mode(output: str = "onboarding.html") -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="autoRefine — project improvement agent")
-    parser.add_argument("--repo", type=str, help="Single repo (owner/name)")
+    parser.add_argument("--repo", type=str, help="Single GitHub repo (owner/name or HTTPS/SSH URL)")
     parser.add_argument("--manifest", type=str, help="Path to workspace-manifest.json")
     parser.add_argument(
         "--mode",
@@ -2098,14 +2090,17 @@ def main() -> None:
         requested_model != "gpt-6-sol" or args.mode != "plan" or not args.repo or args.manifest
     ):
         parser.error("Sol requires an explicit --repo owner/name --mode plan --model gpt-6-sol")
-    if args.repo is not None and not _is_valid_repo_slug(args.repo):
-        parser.error("--repo must be in the format owner/name")
+    if args.repo is not None:
+        try:
+            repo_slug = github_repo_slug(args.repo)
+        except ValueError as exc:
+            parser.error(f"--repo: {exc}")
     # Resolve repo list
     repos: list[str] = []
     swept_manifest = False
     priorities: dict[str, str] = {}
     if args.repo:
-        repos = [args.repo]
+        repos = [repo_slug if args.mode in {"health-scan", "pr-cards", "dashboard"} else args.repo]
     elif args.manifest:
         repos = load_repos_from_manifest(Path(args.manifest))
         priorities = load_priorities_from_manifest(Path(args.manifest))
@@ -2184,12 +2179,14 @@ def main() -> None:
 
 def _process_repo(repo: str, config: AutoRefineConfig) -> None:
     """Clone, evaluate and act on a single repo according to the run mode."""
-    name = repo.split("/")[-1]
+    slug = github_repo_slug(repo)
+    name = slug.split("/")[-1]
     project_dir = config.workdir / name
 
     # Clone / update
     if not clone_repo(repo, project_dir):
         raise RuntimeError(f"Failed to clone or update {repo}")
+    repo = slug
 
     # Load project.yaml
     project_config = load_config(project_dir)
