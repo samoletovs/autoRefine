@@ -97,6 +97,45 @@ def test_load_config_reads_project_yaml(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("document", "root_type"),
+    [("", "NoneType"), ("a scalar", "str"), ("- first\n- second\n", "list")],
+)
+def test_manifest_continues_after_malformed_project_yaml(
+    tmp_path: Path, document: str, root_type: str, caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    manifest = tmp_path / "workspace-manifest.json"
+    manifest.write_text(
+        json.dumps({"projects": [{"repo": "owner/bad"}, {"repo": "owner/good"}]}),
+        encoding="utf-8",
+    )
+    for name, card in [("bad", document), ("good", "name: good\n")]:
+        project_dir = tmp_path / name
+        project_dir.mkdir()
+        (project_dir / "project.yaml").write_text(card, encoding="utf-8")
+
+    with (
+        patch("sys.argv", [
+            "autorefine", "--manifest", str(manifest),
+            "--mode", "evaluate", "--workdir", str(tmp_path),
+        ]),
+        patch("agent.main.clone_repo", return_value=True) as clone,
+        patch("agent.main.evaluate_project", return_value={"score": 100}) as evaluate,
+    ):
+        main()
+
+    assert [call.args[0] for call in clone.call_args_list] == ["owner/bad", "owner/good"]
+    evaluate.assert_called_once()
+    assert evaluate.call_args.args[0] == tmp_path / "good"
+    assert evaluate.call_args.args[1].name == "good"
+    assert str(tmp_path / "bad" / "project.yaml") in caplog.text
+    assert "ValueError" in caplog.text
+    assert "mapping" in caplog.text
+    assert root_type in caplog.text
+    assert json.loads(capsys.readouterr().out) == {"score": 100}
+
+
+@pytest.mark.parametrize(
     "mode", ["evaluate", "plan", "refine", "health-scan", "dashboard", "onboarding"]
 )
 def test_main_accepts_valid_modes(
