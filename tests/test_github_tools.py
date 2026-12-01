@@ -396,6 +396,7 @@ def test_clone_repo_rejects_malformed_url_before_running_git(tmp_path: Path) -> 
     "https://github.com/owner/repo.git",
     "https://github.com/other/repo.git",
     "git@github.com:owner/repo.git",
+    "https://github.com/owner/repo.git\nhttps://github.com/other/repo.git",
     "",
 ])
 def test_url_checkout_requires_matching_origin(tmp_path: Path, origin: str) -> None:
@@ -409,7 +410,7 @@ def test_url_checkout_requires_matching_origin(tmp_path: Path, origin: str) -> N
     with patch.object(subprocess, "run", side_effect=results) as run:
         assert github_tools.clone_repo(url, target) is (origin == url)
 
-    assert run.call_args_list[0].args[0] == ["git", "remote", "get-url", "origin"]
+    assert run.call_args_list[0].args[0] == ["git", "config", "--get-all", "remote.origin.url"]
     assert run.call_count == (2 if origin == url else 1)
     if origin == url:
         assert run.call_args_list[1].args[0] == ["git", "pull", "--rebase", "origin"]

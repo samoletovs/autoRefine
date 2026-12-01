@@ -36,7 +36,7 @@ def clone_repo(repo: str, target_dir: Path) -> bool:
     if target_dir.exists():
         if repo != slug:
             origin = subprocess.run(
-                ["git", "remote", "get-url", "origin"],
+                ["git", "config", "--get-all", "remote.origin.url"],
                 cwd=str(target_dir),
                 capture_output=True,
                 text=True,
