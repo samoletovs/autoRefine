@@ -69,6 +69,9 @@ Keep `.env` local; it contains credentials and must not be committed.
 # Evaluate a single project
 python -m agent.main --repo owner/repo --mode evaluate
 
+# Or clone directly with Git, without the GitHub CLI
+python -m agent.main --repo https://github.com/owner/repo.git --mode evaluate
+
 # Evaluate + plan + file idea memos (closed loop)
 python -m agent.main --repo owner/repo --mode file-ideas
 
@@ -84,6 +87,14 @@ python -m agent.main --mode onboarding --output onboarding.html
 # Generate a browser dashboard with health, ideas, and progress tracking
 python -m agent.main --repo owner/repo --mode dashboard --output dashboard.html
 ```
+
+For checkout, `owner/repo` uses the GitHub CLI; explicit GitHub HTTPS or SSH clone
+URLs use Git instead. SSH requires configured GitHub SSH access. GitHub-dependent
+checks may still need a token, and issue/PR operations still need the GitHub CLI.
+URL and slug inputs use the same local directory and GitHub repository identity.
+When reusing a checkout via URL, its `origin` must match that URL exactly; use a
+different `--workdir` if it does not. Modes that do not clone repositories
+(`health-scan`, `pr-cards`, and `dashboard`) require `owner/repo` instead.
 
 The onboarding guide walks through installation, `project.yaml`, evaluation, and
 planning. It saves progress and clarity feedback in the browser; use its download

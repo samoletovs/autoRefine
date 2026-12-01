@@ -230,6 +230,63 @@ def test_main_rejects_malformed_repo(repo: str) -> None:
             main()
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/owner/repo.git",
+        "ssh://git@github.com/owner/repo.git",
+        "git@github.com:owner/repo.git",
+    ],
+)
+def test_main_evaluates_url_with_slug_identity(
+    tmp_path: Path, project_config: ProjectConfig, url: str,
+) -> None:
+    with (
+        patch("sys.argv", ["autorefine", "--repo", url, "--workdir", str(tmp_path)]),
+        patch("agent.main.clone_repo", return_value=True) as clone,
+        patch("agent.main.load_config", return_value=project_config),
+        patch(
+            "agent.main.evaluate_project", return_value={"findings": [], "score": 100},
+        ) as evaluate,
+    ):
+        main()
+
+    clone.assert_called_once_with(url, tmp_path / "repo")
+    assert evaluate.call_args.args[0] == tmp_path / "repo"
+    assert evaluate.call_args.args[2].slug == "owner/repo"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/owner",
+        "https://github.com/owner/../repo.git",
+        "https://github.com/owner/repo.git?x=1",
+        "https://user@github.com/owner/repo.git",
+        "https://example.com/owner/repo.git",
+        "file:///tmp/repo",
+        "https:/github.com",
+    ],
+)
+def test_main_rejects_malformed_git_urls(url: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with patch("sys.argv", ["autorefine", "--repo", url]), pytest.raises(SystemExit, match="2"):
+        main()
+    assert "--repo" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("mode", ["health-scan", "pr-cards", "dashboard"])
+def test_main_rejects_url_for_non_checkout_modes(
+    mode: str, capsys: pytest.CaptureFixture[str],
+) -> None:
+    with (
+        patch("sys.argv", ["autorefine", "--repo", "https://github.com/owner/repo.git",
+                           "--mode", mode]),
+        pytest.raises(SystemExit, match="2"),
+    ):
+        main()
+    assert "owner/name" in capsys.readouterr().err
+
+
 def test_main_exits_when_no_repo_or_manifest_and_default_missing() -> None:
     with (
         patch("sys.argv", ["autorefine"]),
