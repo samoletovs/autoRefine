@@ -392,6 +392,29 @@ def test_clone_repo_rejects_malformed_url_before_running_git(tmp_path: Path) -> 
     run.assert_not_called()
 
 
+@pytest.mark.parametrize("origin", [
+    "https://github.com/owner/repo.git",
+    "https://github.com/other/repo.git",
+    "git@github.com:owner/repo.git",
+    "",
+])
+def test_url_checkout_requires_matching_origin(tmp_path: Path, origin: str) -> None:
+    target = tmp_path / "repo"
+    target.mkdir()
+    url = "https://github.com/owner/repo.git"
+    results = [
+        subprocess.CompletedProcess(["git"], 0 if origin else 1, origin + "\n", ""),
+        subprocess.CompletedProcess(["git"], 0, "", ""),
+    ]
+    with patch.object(subprocess, "run", side_effect=results) as run:
+        assert github_tools.clone_repo(url, target) is (origin == url)
+
+    assert run.call_args_list[0].args[0] == ["git", "remote", "get-url", "origin"]
+    assert run.call_count == (2 if origin == url else 1)
+    if origin == url:
+        assert run.call_args_list[1].args[0] == ["git", "pull", "--rebase", "origin"]
+
+
 def test_clone_repo_returns_false_on_failure(tmp_path: Path) -> None:
     run = MagicMock(return_value=subprocess.CompletedProcess(["gh"], 1, "", "boom"))
 

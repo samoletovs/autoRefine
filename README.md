@@ -92,6 +92,9 @@ For checkout, `owner/repo` uses the GitHub CLI; explicit GitHub HTTPS or SSH clo
 URLs use Git instead. SSH requires configured GitHub SSH access. GitHub-dependent
 checks may still need a token, and issue/PR operations still need the GitHub CLI.
 URL and slug inputs use the same local directory and GitHub repository identity.
+When reusing a checkout via URL, its `origin` must match that URL exactly; use a
+different `--workdir` if it does not. Modes that do not clone repositories
+(`health-scan`, `pr-cards`, and `dashboard`) require `owner/repo` instead.
 
 The onboarding guide walks through installation, `project.yaml`, evaluation, and
 planning. It saves progress and clarity feedback in the browser; use its download

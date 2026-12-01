@@ -2095,12 +2095,14 @@ def main() -> None:
             repo_slug = github_repo_slug(args.repo)
         except ValueError as exc:
             parser.error(f"--repo: {exc}")
+        if args.repo != repo_slug and args.mode in {"health-scan", "pr-cards", "dashboard"}:
+            parser.error("--repo must be owner/name for modes that do not clone repositories")
     # Resolve repo list
     repos: list[str] = []
     swept_manifest = False
     priorities: dict[str, str] = {}
     if args.repo:
-        repos = [repo_slug if args.mode in {"health-scan", "pr-cards", "dashboard"} else args.repo]
+        repos = [args.repo]
     elif args.manifest:
         repos = load_repos_from_manifest(Path(args.manifest))
         priorities = load_priorities_from_manifest(Path(args.manifest))

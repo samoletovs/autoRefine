@@ -34,8 +34,22 @@ def clone_repo(repo: str, target_dir: Path) -> bool:
     """Clone or pull a GitHub repo from a slug or validated clone URL."""
     slug = github_repo_slug(repo)
     if target_dir.exists():
+        if repo != slug:
+            origin = subprocess.run(
+                ["git", "remote", "get-url", "origin"],
+                cwd=str(target_dir),
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if origin.returncode != 0 or origin.stdout.strip() != repo:
+                log.error(
+                    "Existing checkout at %s does not have the requested origin URL; "
+                    "choose another --workdir", target_dir,
+                )
+                return False
         result = subprocess.run(
-            ["git", "pull", "--rebase"],
+            ["git", "pull", "--rebase", "origin"] if repo != slug else ["git", "pull", "--rebase"],
             cwd=str(target_dir),
             capture_output=True,
             text=True,

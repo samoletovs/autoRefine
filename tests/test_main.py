@@ -235,14 +235,17 @@ def test_main_rejects_malformed_git_urls(url: str, capsys: pytest.CaptureFixture
     assert "--repo" in capsys.readouterr().err
 
 
-def test_main_normalizes_url_for_non_checkout_modes() -> None:
+@pytest.mark.parametrize("mode", ["health-scan", "pr-cards", "dashboard"])
+def test_main_rejects_url_for_non_checkout_modes(
+    mode: str, capsys: pytest.CaptureFixture[str],
+) -> None:
     with (
         patch("sys.argv", ["autorefine", "--repo", "https://github.com/owner/repo.git",
-                           "--mode", "health-scan"]),
-        patch("agent.main.run_health_scan_mode") as scan,
+                           "--mode", mode]),
+        pytest.raises(SystemExit, match="2"),
     ):
         main()
-    scan.assert_called_once_with(["owner/repo"], assign_copilot=True, dry_run=False)
+    assert "owner/name" in capsys.readouterr().err
 
 
 def test_main_exits_when_no_repo_or_manifest_and_default_missing() -> None:
