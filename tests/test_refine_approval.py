@@ -12,6 +12,7 @@ from unittest.mock import Mock
 import pytest
 
 from agent import main as m
+from agent import plan_validation
 from agent.config import ProjectConfig
 from tests.plan_fixtures import valid_plan
 
@@ -128,8 +129,9 @@ def test_incomplete_repository_index_cannot_approve_refine(
     monkeypatch.setattr(m, "load_config", lambda _path: config)
     monkeypatch.setattr(m, "evaluate_project", lambda *_args: {"score": 72, "findings": []})
     monkeypatch.setattr(m, "plan_project", lambda *_args, **_kwargs: valid_plan())
-    tree = replace(m.scan_repo(repo), complete=False)
-    monkeypatch.setattr(m, "scan_repo", lambda _path: tree)
+    tree = replace(plan_validation.scan_repo(repo), complete=False)
+    scan = Mock(return_value=tree)
+    monkeypatch.setattr(plan_validation, "scan_repo", scan)
     approval = Mock(return_value="yes")
     execution = Mock()
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
@@ -141,5 +143,6 @@ def test_incomplete_repository_index_cannot_approve_refine(
 
     m.main()
 
+    scan.assert_called_once_with(repo)
     approval.assert_not_called()
     execution.assert_not_called()
