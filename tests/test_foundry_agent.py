@@ -443,11 +443,16 @@ class TestCreateAgentSignature:
 def test_build_refine_task_lists_improvements() -> None:
     config = ProjectConfig(name="demo", purpose="", users="", stage="active")
     task = foundry_agent.build_refine_task(
-        {"improvements": [{"priority": "P1", "title": "Add tests", "description": "write more tests"}]},
+        {"improvements": [{
+            "priority": "P1", "title": "Add tests", "description": "write more tests",
+            "approach": "Extend router tests", "success_criteria": "pytest passes",
+        }]},
         config,
     )
     assert "Improvements to apply" in task
     assert "[P1] Add tests" in task
+    assert "Approach: Extend router tests" in task
+    assert "Success criteria: pytest passes" in task
 
 
 def test_run_agent_handles_failed_status() -> None:

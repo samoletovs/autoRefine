@@ -2077,7 +2077,12 @@ def build_refine_task(plan: dict, config: ProjectConfig) -> str:
 
     items_text = ""
     for i, imp in enumerate(improvements, 1):
-        items_text += f"{i}. [{imp.get('priority', 'P2')}] {imp.get('title', '')}: {imp.get('description', '')}\n"
+        items_text += (
+            f"{i}. [{imp.get('priority', 'P2')}] {imp.get('title', '')}: "
+            f"{imp.get('description', '')}\n"
+            f"   Approach: {imp.get('approach', '')}\n"
+            f"   Success criteria: {imp.get('success_criteria', '')}\n"
+        )
 
     return f"""You have an improvement plan for this project. Your job is to EXECUTE the improvements.
 
@@ -2095,6 +2100,8 @@ def build_refine_task(plan: dict, config: ProjectConfig) -> str:
 
 ## Rules
 - Only implement improvements you are confident about (>80% certainty).
+- Do not implement changes outside the approved plan. If an improvement needs
+  clarification or you lack confidence, skip it rather than guessing.
 - Skip improvements that require domain expertise you don't have.
 - Never modify .env, .git, node_modules, or workflow files.
 - Keep changes minimal and focused — don't refactor unrelated code.
