@@ -12,6 +12,7 @@ import pytest
 from agent.config import ProjectConfig
 from agent.main import evaluate_project, load_config, load_repos_from_manifest, main
 from agent.tools.quality_tools import QualityCoverage
+from tests.plan_fixtures import valid_plan
 
 
 @pytest.fixture
@@ -419,6 +420,8 @@ def test_file_ideas_uses_same_model_for_both_planning_passes(
 def test_main_refine_passes_model_to_plan_and_refine(
     tmp_path: Path, project_config: ProjectConfig
 ) -> None:
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "repo" / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     with (
         patch(
             "sys.argv",
@@ -437,8 +440,10 @@ def test_main_refine_passes_model_to_plan_and_refine(
         patch("agent.main.clone_repo", return_value=True),
         patch("agent.main.load_config", return_value=project_config),
         patch("agent.main.evaluate_project", return_value={"findings": [{"priority": "P1"}], "score": 90}),
-        patch("agent.main.plan_project", return_value={"improvements": [], "score": 95}) as mock_plan,
+        patch("agent.main.plan_project", return_value=valid_plan()) as mock_plan,
         patch("agent.main.refine_project", return_value=False) as mock_refine,
+        patch("sys.stdin.isatty", return_value=True),
+        patch("builtins.input", return_value="yes"),
         patch("builtins.print"),
     ):
         main()

@@ -19,7 +19,9 @@ project.yaml → Discover → Research → Evaluate → Plan → [Ask?] → Exec
 7. **Test** — runs the project's test suite to validate changes
 8. **PR** — creates a pull request with the improvements
 
-> ⚠️ **Closed-loop warning:** `--mode refine` bypasses the evaluator→builder loop by opening PRs directly. Prefer `--mode file-ideas` so autoRefine files idea memos and lets the Builder implement them.
+`--mode refine` evaluates and presents a grounded plan for explicit interactive approval
+before executing it. Use `--mode file-ideas` to file idea memos for the separate Builder
+workflow instead.
 
 ## Getting started
 
@@ -75,7 +77,7 @@ python -m agent.main --repo https://github.com/owner/repo.git --mode evaluate
 # Evaluate + plan + file idea memos (closed loop)
 python -m agent.main --repo owner/repo --mode file-ideas
 
-# Full cycle (evaluate + plan + execute) — local dev only, bypasses the loop
+# Evaluate + plan + review, then execute only if approved
 python -m agent.main --repo owner/repo --mode refine
 
 # All projects in a manifest
@@ -204,7 +206,16 @@ creation remain unavailable until analysis recovers. Repeated HTTP 5xx telemetry
 (at least two requests for a recorded endpoint/status) alerts even if the homepage
 works. Exception counts remain observations in the report, not proof of an outage.
 
-`refine` requires a clean worktree before agent work and a passing deterministic
+`refine` prints the evaluation and validated plan, then asks for explicit approval of
+the entire plan on an interactive terminal. Only `y` or `yes` approves; declining,
+end-of-input, or a non-interactive run skips execution, branch creation and PR creation.
+There is no automatic confidence-based approval or unattended override: the builder is
+instructed to skip uncertain changes rather than guess. The approved scope is a prompt
+instruction, not a mechanical restriction on the resulting diff; review the PR.
+`file-ideas` remains the way to file proposals
+for a separate Builder. Planning can still incur Foundry costs before approval.
+
+After approval, `refine` requires a clean worktree before agent work and a passing deterministic
 final test run before publishing. A failed or unavailable test runner blocks publication
 and rolls back the run's edits, including files in new directories. Interruptions and
 exceptions before validation also attempt rollback before propagating. An unreadable

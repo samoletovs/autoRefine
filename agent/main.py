@@ -21,7 +21,7 @@ from agent.config import (
     require_foundry_deployment,
 )
 from agent.plan_validation import FILLER_WORDS as _FILLER_WORDS
-from agent.plan_validation import is_specified
+from agent.plan_validation import is_specified, plan_errors
 from agent.repository_evidence import matching_evidence, repository_inventory, verify_plan_evidence
 from agent.tools.github_tools import clone_repo, github_repo_slug, read_project_yaml
 from agent.tools.quality_tools import RepoContext, run_quality_checks_with_coverage
@@ -2139,12 +2139,6 @@ def main() -> None:
         run_dashboard_mode(repos, output=args.output or "dashboard.html", report_path=args.report)
         log.info("autoRefine complete.")
         return
-    if args.mode == "refine":
-        log.warning(
-            "refine mode bypasses the closed evaluator→builder loop and opens PRs directly; "
-            "use only for local development."
-        )
-
     config = AutoRefineConfig(
         repos=repos,
         mode=args.mode,
@@ -2214,7 +2208,7 @@ def _process_repo(repo: str, config: AutoRefineConfig) -> None:
             print(json.dumps(plan, indent=2))
 
     elif config.mode == "refine":
-        # Plan first
+        print(json.dumps(report, indent=2))
         plan = plan_project(
             project_dir, project_config, report["findings"], model=config.model,
         )
@@ -2222,9 +2216,28 @@ def _process_repo(repo: str, config: AutoRefineConfig) -> None:
             log.warning("No plan generated for %s — skipping refine", name)
             return
 
+        if not isinstance(plan, dict):
+            log.error("Invalid plan for %s — skipping refine", name)
+            return
+        errors = plan_errors(plan, project_dir=project_dir, require_complete=True)
+        if errors:
+            log.error("Invalid plan for %s — skipping refine: %s", name, errors)
+            return
         print(json.dumps(plan, indent=2))
+        if not plan["improvements"]:
+            log.info("No improvements proposed for %s — skipping refine", name)
+            return
+        if not sys.stdin.isatty():
+            log.warning("Approval requires an interactive terminal — skipping refine for %s", name)
+            return
+        try:
+            approval = input(f"Approve execution of this plan for {repo}? [y/N] ")
+        except EOFError:
+            approval = ""
+        if approval.strip().lower() not in {"y", "yes"}:
+            log.info("Plan not approved for %s — skipping refine", name)
+            return
 
-        # Execute improvements
         log.info(
             "Executing %d improvements on %s...",
             len(plan.get("improvements", [])),

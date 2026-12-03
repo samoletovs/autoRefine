@@ -474,6 +474,7 @@ def plan_errors(
     *,
     read_paths: set[str] | None = None,
     project_dir: str | os.PathLike[str] | None = None,
+    require_complete: bool = False,
 ) -> list[dict[str, Any]]:
     """Validate a whole submission; never turn discarded/missing items into a no-gap.
 
@@ -531,9 +532,15 @@ def plan_errors(
         for field, message in specificity.items():
             reject(field, message, index)
         if project_dir is None or not Path(project_dir).is_dir():
+            if require_complete:
+                reject("grounding", "Cannot scan the project directory.")
+                return errors
             continue
         if tree is None:
             tree = scan_repo(project_dir)
+            if require_complete and not tree.complete:
+                reject("grounding", "The repository index is incomplete.")
+                return errors
         for field, messages in grounding_errors(improvement, tree).items():
             if field not in specificity:
                 for message in messages:
