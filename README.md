@@ -209,8 +209,10 @@ works. Exception counts remain observations in the report, not proof of an outag
 `refine` prints the evaluation and validated plan, then asks for explicit approval of
 the entire plan on an interactive terminal. Only `y` or `yes` approves; declining,
 end-of-input, or a non-interactive run skips execution, branch creation and PR creation.
-There is no automatic confidence-based approval or unattended override: uncertain
-changes are skipped rather than guessed. `file-ideas` remains the way to file proposals
+There is no automatic confidence-based approval or unattended override: the builder is
+instructed to skip uncertain changes rather than guess. The approved scope is a prompt
+instruction, not a mechanical restriction on the resulting diff; review the PR.
+`file-ideas` remains the way to file proposals
 for a separate Builder. Planning can still incur Foundry costs before approval.
 
 After approval, `refine` requires a clean worktree before agent work and a passing deterministic

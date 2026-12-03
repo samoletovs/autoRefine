@@ -420,6 +420,8 @@ def test_file_ideas_uses_same_model_for_both_planning_passes(
 def test_main_refine_passes_model_to_plan_and_refine(
     tmp_path: Path, project_config: ProjectConfig
 ) -> None:
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "repo" / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     with (
         patch(
             "sys.argv",

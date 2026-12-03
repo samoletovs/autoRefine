@@ -21,7 +21,7 @@ from agent.config import (
     require_foundry_deployment,
 )
 from agent.plan_validation import FILLER_WORDS as _FILLER_WORDS
-from agent.plan_validation import is_specified, plan_errors
+from agent.plan_validation import is_specified, plan_errors, scan_repo
 from agent.repository_evidence import matching_evidence, repository_inventory, verify_plan_evidence
 from agent.tools.github_tools import clone_repo, github_repo_slug, read_project_yaml
 from agent.tools.quality_tools import RepoContext, run_quality_checks_with_coverage
@@ -2218,6 +2218,11 @@ def _process_repo(repo: str, config: AutoRefineConfig) -> None:
 
         if not isinstance(plan, dict):
             log.error("Invalid plan for %s — skipping refine", name)
+            return
+        if plan.get("improvements") and (
+            not project_dir.is_dir() or not scan_repo(project_dir).complete
+        ):
+            log.error("Cannot complete plan grounding for %s — skipping refine", name)
             return
         errors = plan_errors(plan, project_dir=project_dir)
         if errors:

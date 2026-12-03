@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -102,6 +103,33 @@ def test_invalid_plan_is_not_approved_or_executed(
     monkeypatch.setattr(m, "load_config", lambda _path: config)
     monkeypatch.setattr(m, "evaluate_project", lambda *_args: {"score": 72, "findings": []})
     monkeypatch.setattr(m, "plan_project", lambda *_args, **_kwargs: plan)
+    approval = Mock(return_value="yes")
+    execution = Mock()
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", approval)
+    monkeypatch.setattr(m, "refine_project", execution)
+    monkeypatch.setattr(
+        "sys.argv", ["autorefine", "--repo", "owner/demo", "--mode", "refine", "--workdir", str(tmp_path)],
+    )
+
+    m.main()
+
+    approval.assert_not_called()
+    execution.assert_not_called()
+
+
+def test_incomplete_repository_index_cannot_approve_refine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = tmp_path / "demo"
+    repo.mkdir()
+    config = ProjectConfig(name="demo", purpose="", users="", stage="active")
+    monkeypatch.setattr(m, "clone_repo", lambda *_args: True)
+    monkeypatch.setattr(m, "load_config", lambda _path: config)
+    monkeypatch.setattr(m, "evaluate_project", lambda *_args: {"score": 72, "findings": []})
+    monkeypatch.setattr(m, "plan_project", lambda *_args, **_kwargs: valid_plan())
+    tree = replace(m.scan_repo(repo), complete=False)
+    monkeypatch.setattr(m, "scan_repo", lambda _path: tree)
     approval = Mock(return_value="yes")
     execution = Mock()
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
