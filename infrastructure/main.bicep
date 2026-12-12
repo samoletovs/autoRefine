@@ -188,7 +188,7 @@ resource job 'Microsoft.App/jobs@2024-03-01' = {
   }
 }
 
-resource githubVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
+resource githubVault 'Microsoft.KeyVault/vaults@2026-05-15' existing = {
   name: githubVaultName
 }
 
