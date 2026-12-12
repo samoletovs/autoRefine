@@ -172,6 +172,69 @@ def test_main_rejects_invalid_mode() -> None:
             main()
 
 
+@pytest.mark.parametrize("mode", ["plan", "refine", "file-ideas"])
+def test_incomplete_project_card_is_reported_and_not_planned(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+    mode: str,
+) -> None:
+    """A card without purpose and users must not reach the planner.
+
+    from_yaml turns the absent fields into "", so planning used to run on an empty
+    project description and return a low-context plan instead of telling the user
+    which fields to add.
+    """
+    monkeypatch.setenv("AUTOREFINE_FUNCTIONAL_MODE", "propose")
+    project_dir = tmp_path / "repo"
+    project_dir.mkdir()
+    (project_dir / "project.yaml").write_text(
+        "name: repo\nstage: active\ngoals:\n  - Ship\n", encoding="utf-8"
+    )
+    with (
+        patch("sys.argv", [
+            "autorefine", "--repo", "owner/repo", "--mode", mode, "--workdir", str(tmp_path),
+        ]),
+        patch("agent.main.clone_repo", return_value=True),
+        patch("agent.main.evaluate_project", return_value={"findings": [], "score": 80}),
+        patch("agent.main.plan_project", return_value=None) as technical,
+        patch("agent.main.plan_functional", return_value=None) as functional,
+    ):
+        main()
+
+    technical.assert_not_called()
+    functional.assert_not_called()
+    assert "owner/repo: project.yaml is incomplete" in caplog.text
+    assert "'purpose' is missing" in caplog.text
+    assert "'users' is missing" in caplog.text
+    assert "--mode onboarding" in caplog.text
+    # The repair prompt goes to the log; stdout stays the JSON report score_summary parses.
+    assert json.loads(capsys.readouterr().out) == {"findings": [], "score": 80}
+
+
+def test_complete_project_card_proceeds_to_planning(tmp_path: Path) -> None:
+    project_dir = tmp_path / "repo"
+    project_dir.mkdir()
+    (project_dir / "project.yaml").write_text(
+        "name: repo\npurpose: Tracks deals\nusers: Shoppers\nstage: active\n",
+        encoding="utf-8",
+    )
+    with (
+        patch("sys.argv", [
+            "autorefine", "--repo", "owner/repo", "--mode", "plan", "--workdir", str(tmp_path),
+        ]),
+        patch("agent.main.clone_repo", return_value=True),
+        patch("agent.main.evaluate_project", return_value={"findings": [], "score": 80}),
+        patch("agent.main.plan_project", return_value=None) as technical,
+        patch("builtins.print"),
+    ):
+        main()
+
+    technical.assert_called_once()
+    assert technical.call_args.args[1].purpose == "Tracks deals"
+
+
 def test_evaluate_project_adds_feature_suggestions_from_project_yaml(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
         "agent.main.run_quality_checks_with_coverage",

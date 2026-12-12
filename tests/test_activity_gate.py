@@ -13,12 +13,11 @@ from __future__ import annotations
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from agent import main
-from agent.config import AutoRefineConfig
+from agent.config import AutoRefineConfig, ProjectConfig
 
 NOW = datetime(2026, 8, 21, 12, 0, tzinfo=timezone.utc)
 
@@ -214,7 +213,9 @@ def _sweep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repo: Path, **kw: ob
     monkeypatch.setattr(
         main,
         "load_config",
-        lambda _dir: SimpleNamespace(name="proj", stage="active", to_context=lambda: ""),
+        lambda _dir: ProjectConfig(
+            name="proj", purpose="Plans projects", users="Developers", stage="active"
+        ),
     )
     monkeypatch.setattr(
         main, "evaluate_project", lambda _dir, _cfg, _repo=None: {"findings": [], "score": 50}

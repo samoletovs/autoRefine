@@ -30,7 +30,9 @@ def test_sweep_finishes_other_repos_and_preserves_failure(
     monkeypatch.setattr(agent_main, "should_plan_repo", lambda *_args, **_kw: (True, "due"))
     monkeypatch.setattr(
         agent_main, "load_config",
-        lambda path: ProjectConfig(name=path.name, purpose="", users="", stage="active"),
+        lambda path: ProjectConfig(
+            name=path.name, purpose="Tracks deals", users="Shoppers", stage="active"
+        ),
     )
     monkeypatch.setenv("AUTOREFINE_FUNCTIONAL_MODE", "off")
     monkeypatch.setattr(agent_main, "file_ideas_for_plan", lambda *_args, **_kw: 0)

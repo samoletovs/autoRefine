@@ -25,6 +25,25 @@ def require_foundry_deployment(deployment: str) -> str:
     return deployment
 
 
+# The fields that say what a project is. from_yaml fills them in when a card leaves them
+# out, so a sparse card still loads; validate() reports them so planning does not run on
+# those defaults. Each value completes "add ..." in the repair message.
+REQUIRED_CARD_FIELDS: dict[str, str] = {
+    "name": "the project's name",
+    "purpose": "a one-line description of what the project does",
+    "users": "who the project is for",
+    "stage": "where the project is, e.g. idea, mvp or active",
+}
+
+
+@dataclass(frozen=True)
+class CardProblem:
+    """A required project.yaml field that needs repair, with a field-specific message."""
+
+    key: str
+    message: str
+
+
 @dataclass
 class ProjectConfig:
     """Parsed project.yaml — the machine-readable project card."""
@@ -36,6 +55,8 @@ class ProjectConfig:
     goals: list[str] = field(default_factory=list)
     similar: list[str] = field(default_factory=list)
     quality: list[str] = field(default_factory=list)
+    # Required keys absent from the card, which from_yaml filled with defaults.
+    defaulted: frozenset[str] = field(default=frozenset(), compare=False, repr=False)
 
     @classmethod
     def from_yaml(cls, path: Path) -> "ProjectConfig":
@@ -56,7 +77,29 @@ class ProjectConfig:
             goals=cls._str_list(data.get("goals"), path, "goals"),
             similar=cls._str_list(data.get("similar"), path, "similar"),
             quality=cls._str_list(data.get("quality"), path, "quality"),
+            defaulted=frozenset(key for key in REQUIRED_CARD_FIELDS if key not in data),
         )
+
+    def validate(self) -> list[CardProblem]:
+        """Return a problem for each required identity field the card lacks.
+
+        The lists (goals, similar, quality) stay optional: an empty one narrows the plan,
+        whereas a missing purpose or audience leaves the planner guessing what the
+        project is. An empty result means the card is complete enough to plan on.
+        """
+        problems = []
+        for key, hint in REQUIRED_CARD_FIELDS.items():
+            value = getattr(self, key)
+            if key in self.defaulted:
+                problems.append(CardProblem(key, f"'{key}' is missing — add {hint}"))
+            elif value is None or (isinstance(value, str) and not value.strip()):
+                problems.append(CardProblem(key, f"'{key}' is empty — add {hint}"))
+            elif not isinstance(value, str):
+                problems.append(CardProblem(
+                    key,
+                    f"'{key}' should be text, not a {type(value).__name__} — give {hint}",
+                ))
+        return problems
 
     @staticmethod
     def _str_list(value: object, path: Path, key: str) -> list[str]:
