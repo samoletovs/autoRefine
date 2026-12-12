@@ -6,15 +6,28 @@ An AI agent powered by [Microsoft Foundry](https://learn.microsoft.com/en-us/azu
 
 ## How it works
 
+The scheduled job can propose work without building it. Executing a plan is a
+separate, explicitly approved path.
+
+```mermaid
+flowchart TD
+    Select["Select an eligible repo"] --> Evidence["Read its project definition and evidence"]
+    Evidence --> Plan["Evaluate gaps and draft a plan"]
+    Plan -->|Scheduled idea filing| Gate["Apply filing and duplicate checks"]
+    Gate -->|Eligible idea| Memo["File an issue for the separate build workflow"]
+    Plan -->|Interactive refine| Decide{"Approve this plan?"}
+    Decide -->|Yes| Execute["Run the approved changes and checks"]
+    Decide -->|No| Stop["Stop at the plan"]
 ```
-project.yaml → Discover → Research → Evaluate → Plan → [Ask?] → Execute → Test → PR
-```
+
+Follow the [scheduled invocation](infrastructure/run-autorefine.sh) and the
+[selection, filing and approval paths](agent/main.py).
 
 1. **Discover** — reads `project.yaml` + code structure to understand what the project is
 2. **Research** — compares with similar products listed in project context
 3. **Evaluate** — technical quality checks + functional gap analysis
 4. **Plan** — creates a prioritized improvement plan
-5. **Ask** — when confidence is low, asks the user before proceeding
+5. **Approve** — interactive refine stops unless the user approves the plan; filing ideas does not execute it
 6. **Execute** — makes changes to the codebase
 7. **Test** — runs the project's test suite to validate changes
 8. **PR** — creates a pull request with the improvements

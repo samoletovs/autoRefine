@@ -1,5 +1,11 @@
 # AGENTS.md — autoRefine
 
+## Diagram maintenance
+
+Update the [solution flow](README.md#how-it-works) in the same PR when a depicted
+trigger, decision, handoff, store or outcome changes. Check its source links and
+preview the diagram. An internal refactor that changes neither needs no redraw.
+
 ## What this repo is
 
 autoRefine is a Foundry-powered AI agent that evaluates and improves software projects.
