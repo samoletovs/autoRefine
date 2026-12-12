@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from agent.config import (
     DEFAULT_FOUNDRY_DEPLOYMENT,
     AutoRefineConfig,
+    CardProblem,
     ProjectConfig,
     require_foundry_deployment,
 )
@@ -75,6 +76,8 @@ FEATURE_CATEGORIES = {
 }
 # Observe-first functional ideation only runs for these project stages (active work).
 FUNCTIONAL_STAGES = {"active", "mvp"}
+# Modes that hand the project card to the Foundry planner, so need a complete one.
+PLANNING_MODES = frozenset({"plan", "refine", "file-ideas"})
 # Functional ideas are often P2; allow P0-P2 but hard-cap to 1 per project per daily run
 # (the evaluate workflow runs once/day), so each project surfaces at most one idea card/day.
 FUNCTIONAL_PRIORITIES = {"P0", "P1", "P2"}
@@ -510,6 +513,23 @@ def suggest_feature_improvements(
 def load_config(project_dir: Path) -> ProjectConfig | None:
     """Load project.yaml configuration from a cloned project directory."""
     return read_project_yaml(project_dir)
+
+
+def project_card_repair_message(repo: str, problems: list[CardProblem]) -> str:
+    """Tell the user which project.yaml fields to add before planning can run."""
+    from agent.onboarding import PROJECT_CARD_STEP
+
+    lines = [
+        f"{repo}: project.yaml is incomplete, so planning was skipped. "
+        "Fix project.yaml at the repository root:"
+    ]
+    lines.extend(f"  - {problem.message}" for problem in problems)
+    lines.append(
+        "Then re-run. For a complete example card, run "
+        "`python -m agent.main --mode onboarding`, open onboarding.html and follow "
+        f"'{PROJECT_CARD_STEP}'."
+    )
+    return "\n".join(lines)
 
 
 def plan_project(
@@ -2194,12 +2214,16 @@ def _process_repo(repo: str, config: AutoRefineConfig) -> None:
     report = evaluate_project(
         project_dir, project_config, RepoContext(slug=repo, token=github_token()),
     )
+    print(json.dumps(report, indent=2))
 
-    if config.mode == "evaluate":
-        print(json.dumps(report, indent=2))
+    if config.mode in PLANNING_MODES:
+        problems = project_config.validate()
+        if problems:
+            # Logged, not printed: stdout is the JSON report that score_summary parses.
+            log.warning(project_card_repair_message(repo, problems))
+            return
 
-    elif config.mode == "plan":
-        print(json.dumps(report, indent=2))
+    if config.mode == "plan":
         plan = plan_project(
             project_dir, project_config, report["findings"], model=config.model,
         )
@@ -2208,7 +2232,6 @@ def _process_repo(repo: str, config: AutoRefineConfig) -> None:
             print(json.dumps(plan, indent=2))
 
     elif config.mode == "refine":
-        print(json.dumps(report, indent=2))
         plan = plan_project(
             project_dir, project_config, report["findings"], model=config.model,
         )
@@ -2257,8 +2280,6 @@ def _process_repo(repo: str, config: AutoRefineConfig) -> None:
             log.info("No PR created for %s (no changes or dry run)", name)
 
     elif config.mode == "file-ideas":
-        print(json.dumps(report, indent=2))
-
         # The deterministic report above is printed for every project, so scores and
         # the Telegram summary still cover the whole fleet. Only the Foundry planning
         # below is gated, and only on a manifest sweep.

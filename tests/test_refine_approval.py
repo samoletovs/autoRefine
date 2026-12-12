@@ -36,7 +36,7 @@ def test_cli_refine_approval_before_execution_and_publication(
 
     events: list[str] = []
     plan = valid_plan()
-    config = ProjectConfig(name="demo", purpose="", users="", stage="active")
+    config = ProjectConfig(name="demo", purpose="Exports rows", users="Analysts", stage="active")
     monkeypatch.setattr(m, "clone_repo", lambda *_args: True)
     monkeypatch.setattr(m, "load_config", lambda _path: config)
 
@@ -99,7 +99,7 @@ def test_invalid_plan_is_not_approved_or_executed(
     repo.mkdir()
     plan = valid_plan()
     plan["improvements"][0]["approach"] = "Edit missing.py to change serialization."
-    config = ProjectConfig(name="demo", purpose="", users="", stage="active")
+    config = ProjectConfig(name="demo", purpose="Exports rows", users="Analysts", stage="active")
     monkeypatch.setattr(m, "clone_repo", lambda *_args: True)
     monkeypatch.setattr(m, "load_config", lambda _path: config)
     monkeypatch.setattr(m, "evaluate_project", lambda *_args: {"score": 72, "findings": []})
@@ -124,7 +124,7 @@ def test_incomplete_repository_index_cannot_approve_refine(
 ) -> None:
     repo = tmp_path / "demo"
     repo.mkdir()
-    config = ProjectConfig(name="demo", purpose="", users="", stage="active")
+    config = ProjectConfig(name="demo", purpose="Exports rows", users="Analysts", stage="active")
     monkeypatch.setattr(m, "clone_repo", lambda *_args: True)
     monkeypatch.setattr(m, "load_config", lambda _path: config)
     monkeypatch.setattr(m, "evaluate_project", lambda *_args: {"score": 72, "findings": []})

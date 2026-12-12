@@ -54,6 +54,10 @@ quality:               # traits you care about
   - i18n
 ```
 
+`name`, `purpose`, `users` and `stage` are required for `plan`, `refine` and `file-ideas`.
+If any is missing or empty, autoRefine skips planning and logs which fields to add.
+Run `python -m agent.main --mode onboarding` for a guided setup with a complete example.
+
 ### 3. Configure
 
 ```bash

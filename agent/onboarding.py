@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import html
 
+# The step that shows a complete project.yaml. The CLI points incomplete cards here.
+PROJECT_CARD_STEP = "Describe your project"
+
 _STEPS = (
     {
         "title": "Install autoRefine",
@@ -31,10 +34,11 @@ _STEPS = (
         "code": ("cp .env.example .env\naz login\ngh auth login"),
     },
     {
-        "title": "Describe your project",
+        "title": PROJECT_CARD_STEP,
         "description": (
             "Add a project.yaml to the root of the repository you want autoRefine "
-            "to evaluate. Start with the project purpose, users, and goals."
+            "to evaluate. Planning needs name, purpose, users, and stage; goals make "
+            "the plans more specific."
         ),
         "tooltip": (
             "Quality checks are gated by the quality list. Declare the traits you "
